@@ -1,0 +1,60 @@
+
+services:
+  # The demo API (backend)
+  demo-api:
+    build:
+      context: ./demo-api
+      dockerfile: Dockerfile
+    ports:
+      - "5001:5000"  # Changed: host 5001 -> container 5000
+    networks:
+      - demo-network
+    volumes:
+      - ./demo-api:/app
+    environment:
+      - FLASK_ENV=development
+      - FLASK_DEBUG=0
+
+  # The security gateway
+  gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8001"  # Changed: host 8001 -> container 8001 (matches config)
+    environment:
+      - BACKEND_API_URL=http://demo-api:5000  # Internal Docker comms (unchanged)
+      - LOG_LEVEL=INFO
+      - USE_REDIS=false
+    depends_on:
+      - demo-api
+    networks:
+      - demo-network
+    volumes:
+      - ./gateway/logs:/app/logs
+      - ./gateway/models:/app/models
+      - ./gateway:/app
+
+  # Optional: Redis
+  redis:
+    image: redis:alpine
+    ports:
+      - "6380:6379"  # Changed: host 6380 -> container 6379
+    networks:
+      - demo-network
+    profiles:
+      - redis
+
+  # Website
+  website:
+    image: nginx:alpine
+    ports:
+      - "8081:80"  # Changed: host 8081 -> container 80
+    volumes:
+      - ./demo_website:/usr/share/nginx/html
+    networks:
+      - demo-network
+
+networks:
+  demo-network:
+    driver: bridge

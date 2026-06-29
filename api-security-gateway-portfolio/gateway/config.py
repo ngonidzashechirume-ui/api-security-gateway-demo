@@ -1,0 +1,42 @@
+"""
+Gateway Configuration
+"""
+import os
+
+class Config:
+    GATEWAY_HOST = "0.0.0.0"
+    GATEWAY_PORT = 8001
+    BACKEND_API_URL = os.getenv("BACKEND_API_URL", "http://demo-api:5000")
+    
+    RATE_LIMIT_REQUESTS = int(os.getenv("RATE_LIMIT_REQUESTS", 100))
+    RATE_LIMIT_WINDOW = int(os.getenv("RATE_LIMIT_WINDOW", 60))
+    
+    ABUSE_SCORE_THRESHOLD_WATCH = 25
+    ABUSE_SCORE_THRESHOLD_THROTTLE = 50
+    ABUSE_SCORE_THRESHOLD_BLOCK = 75
+
+    # Compatibility aliases for older helper code.
+    ABUSE_SCORE_THRESHOLD_LOW = ABUSE_SCORE_THRESHOLD_WATCH
+    ABUSE_SCORE_THRESHOLD_MEDIUM = ABUSE_SCORE_THRESHOLD_THROTTLE
+    ABUSE_SCORE_THRESHOLD_HIGH = ABUSE_SCORE_THRESHOLD_BLOCK
+    
+    SCORE_DECAY_RATE = 5.0
+    AI_CONTAMINATION = 0.05
+    AI_UPDATE_INTERVAL = 300
+    
+    USE_REDIS = False
+    REDIS_URL = "redis://localhost:6379"
+    
+    LOG_LEVEL = "INFO"
+    LOG_FILE = "logs/gateway.log"
+    
+    HONEY_TOKENS = []
+    PROTECTED_ENDPOINTS = []
+    ENDPOINT_RATE_LIMITS = {}
+    
+    FLOODING_RPS_THRESHOLD = 10
+    DEVIATION_THRESHOLD = 2.5
+    LOW_AND_SLOW_THRESHOLD = 3.0
+    DISTRIBUTED_ATTACK_THRESHOLD_CLIENTS = 10
+
+print("✅ Configuration loaded")

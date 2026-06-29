@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Security Gateway Dashboard</title>
+    <style>
+        :root {
+            --bg: #eef3f8;
+            --panel: #ffffff;
+            --panel-soft: #f7fafc;
+            --ink: #10233b;
+            --muted: #5d728b;
+            --line: #d8e3ef;
+            --brand: #0f6cbd;
+            --brand-2: #3aa8a1;
+            --danger: #d64545;
+            --warn: #d69220;
+            --safe: #1f9d55;
+            --shadow: 0 16px 40px rgba(16, 35, 59, 0.12);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            background:
+                radial-gradient(circle at top right, rgba(58, 168, 161, 0.12), transparent 26%),
+                radial-gradient(circle at top left, rgba(15, 108, 189, 0.12), transparent 24%),
+                var(--bg);
+            color: var(--ink);
+            min-height: 100vh;
+        }
+
+        .container { max-width: 1780px; margin: 0 auto; padding: 14px 18px; }
+        .hero {
+            background: linear-gradient(135deg, #12385f, #0f6cbd 55%, #2b928b);
+            color: white;
+            padding: 20px 22px;
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+            margin-bottom: 16px;
+        }
+
+        .hero-top {
+            display: flex;
+            justify-content: space-between;
+            gap: 20px;
+            flex-wrap: wrap;
+            align-items: flex-start;
+        }
+
+        .hero h1 { font-size: clamp(1.6rem, 2.4vw, 2.4rem); margin-bottom: 6px; }
+        .hero p { color: rgba(255,255,255,0.9); max-width: 860px; font-size: 0.9rem; }
+
+        .status-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            margin-top: 12px;
+            background: rgba(7, 18, 32, 0.26);
+            padding: 10px 12px;
+            border-radius: 16px;
+        }
+
+        .status-pill, .ticker, .uptime-box {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.16);
+            border-radius: 999px;
+            font-size: 0.82rem;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #8aa1b8;
+            box-shadow: 0 0 0 0 rgba(255,255,255,0.2);
+        }
+
+        .dot.online { background: #5fffa8; animation: pulseDot 1.4s infinite; }
+        .dot.offline { background: #ff6e6e; }
+
+        @keyframes pulseDot {
+            0% { box-shadow: 0 0 0 0 rgba(95, 255, 168, 0.45); }
+            70% { box-shadow: 0 0 0 12px rgba(95, 255, 168, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(95, 255, 168, 0); }
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(12, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        .panel {
+            background: var(--panel);
+            border-radius: 22px;
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(16, 35, 59, 0.05);
+            overflow: hidden;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px 10px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .panel-title h2,
+        .panel-title h3 { font-size: 0.98rem; }
+        .panel-title p { color: var(--muted); font-size: 0.76rem; margin-top: 3px; }
+
+        .live-tag {
+            padding: 5px 8px;
+            border-radius: 999px;
+            background: #eaf6ff;
+            color: var(--brand);
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+        }
+
+        .panel-body { padding: 14px; }
+        .span-8 { grid-column: span 8; }
+        .span-4 { grid-column: span 4; }
+        .span-6 { grid-column: span 6; }
+        .span-12 { grid-column: span 12; }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+        }
+
+        .stat-card {
+            background: var(--panel-soft);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 12px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+
+        .stat-card:hover, .mini-card:hover, .action-button:hover, .attack-item:hover, .attacker-entry:hover, .offender-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 26px rgba(16, 35, 59, 0.1);
+        }
+
+        .stat-label { color: var(--muted); font-size: 0.72rem; margin-bottom: 8px; }
+        .stat-value {
+            font-size: clamp(1.12rem, 1.5vw, 1.55rem);
+            font-weight: 800;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .stat-subtext { color: var(--muted); font-size: 0.68rem; margin-top: 6px; }
+
+        .risk-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 92px;
+            padding: 9px 12px;
+            border-radius: 999px;
+            font-weight: 800;
+            animation: riskPulse 1.6s ease-in-out infinite;
+            font-size: 0.82rem;
+        }
+
+        .risk-low { background: #daf4e5; color: #116b39; }
+        .risk-medium { background: #fff0cf; color: #8b5b00; }
+        .risk-high { background: #ffe0e0; color: #ab1f1f; }
+
+        @keyframes riskPulse {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-1px) scale(1.02); }
+        }
+
+        .score-low { color: var(--safe); }
+        .score-medium { color: var(--warn); }
+        .score-high { color: var(--danger); }
+
+        .score-trend {
+            font-size: 1rem;
+            padding: 4px 8px;
+            border-radius: 999px;
+            background: #eaf1f8;
+            color: var(--muted);
+            min-width: 36px;
+            text-align: center;
+        }
+
+        .meter {
+            height: 12px;
+            background: #e9eef4;
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 12px;
+        }
+
+        .meter-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--safe), #f3b53d, var(--danger));
+            transition: width 0.3s ease;
+        }
+
+        .mini-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .mini-card {
+            background: var(--panel-soft);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 12px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .attack-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .attack-item {
+            background: #f6fbff;
+            border: 1px solid #dbeaf7;
+            border-radius: 16px;
+            padding: 10px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+
+        .attack-item.active {
+            border-color: #f3b53d;
+            background: #fff8df;
+        }
+
+        .attack-name { font-size: 0.78rem; font-weight: 700; }
+        .attack-count { margin-top: 6px; font-size: 1.08rem; font-weight: 800; color: var(--brand); }
+
+        .attacker-list, .offender-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .entity-list, .incident-list, .event-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 280px;
+            overflow-y: auto;
+        }
+
+        .attacker-entry, .offender-item {
+            padding: 12px;
+            border-radius: 16px;
+            border: 1px solid var(--line);
+            background: linear-gradient(180deg, #fffdfd, #fff5f5);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .entity-item, .incident-item, .event-item {
+            padding: 12px;
+            border-radius: 16px;
+            border: 1px solid var(--line);
+            background: var(--panel-soft);
+        }
+
+        .incident-item {
+            background: linear-gradient(180deg, #fffef9, #fff8eb);
+        }
+
+        .event-item {
+            background: linear-gradient(180deg, #f8fbff, #eef5fc);
+        }
+
+        .entity-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+
+        .entity-tab {
+            border: 1px solid var(--line);
+            background: white;
+            color: var(--muted);
+            border-radius: 999px;
+            padding: 6px 10px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .entity-tab.active {
+            background: #eaf6ff;
+            color: var(--brand);
+            border-color: #bddcf7;
+        }
+
+        .severity-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px;
+            border-radius: 999px;
+            color: white;
+            font-size: 0.68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .severity-low { background: #1f9d55; }
+        .severity-medium { background: #d69220; }
+        .severity-high { background: #d9721d; }
+        .severity-critical { background: #b12f2f; }
+
+        .incident-timeline, .incident-related {
+            margin-top: 10px;
+            font-size: 0.74rem;
+            color: var(--muted);
+        }
+
+        .stacked-metadata {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px 12px;
+            font-size: 0.74rem;
+            color: var(--muted);
+            margin-top: 10px;
+        }
+
+        .attacker-entry.new { animation: flashEntry 1.2s ease; }
+
+        @keyframes flashEntry {
+            0% { transform: scale(1.01); background: #fff2c7; }
+            100% { transform: scale(1); background: linear-gradient(180deg, #fffdfd, #fff5f5); }
+        }
+
+        .attacker-top {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+
+        .attack-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: #8f2424;
+            color: white;
+            font-size: 0.72rem;
+            font-weight: 700;
+        }
+
+        .attacker-meta {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px 14px;
+            font-size: 0.74rem;
+            color: var(--muted);
+        }
+
+        .actions {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 10px;
+        }
+
+        .action-button {
+            border: none;
+            border-radius: 18px;
+            padding: 12px 14px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: white;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+            min-height: 48px;
+        }
+
+        .action-button:active { transform: translateY(1px); }
+        .action-normal { background: linear-gradient(135deg, #1f9d55, #37b66b); }
+        .action-attack { background: linear-gradient(135deg, #b42f2f, #de5858); }
+        .action-info { background: linear-gradient(135deg, #2e7aa8, #42a7d4); }
+        .action-stop { background: linear-gradient(135deg, #57606a, #7d8893); }
+
+        .log {
+            background: #0f1723;
+            color: #92ffbf;
+            border-radius: 16px;
+            padding: 12px;
+            height: 220px;
+            overflow-y: auto;
+            font-family: Consolas, "Courier New", monospace;
+            border: 1px solid rgba(255,255,255,0.06);
+        }
+
+        .log-entry {
+            padding: 7px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            line-height: 1.45;
+        }
+
+        .log-entry:last-child { border-bottom: none; }
+        .log-info { color: #92ffbf; }
+        .log-warning { color: #ffd56a; }
+        .log-error { color: #ff8e8e; }
+        .log-caught { color: #ffb86a; }
+
+        .history-shell {
+            background: var(--panel-soft);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 10px;
+        }
+
+        #scoreHistoryChart { width: 100%; height: 120px; display: block; }
+        .chart-legend {
+            display: flex;
+            justify-content: space-between;
+            color: var(--muted);
+            font-size: 0.72rem;
+            margin-top: 8px;
+        }
+
+        .distribution-bars { display: flex; flex-direction: column; gap: 10px; }
+        .distribution-row {
+            display: grid;
+            grid-template-columns: 140px 1fr 42px;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .distribution-label { font-size: 0.86rem; color: var(--ink); font-weight: 600; }
+        .distribution-track {
+            height: 12px;
+            background: #e9eef4;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .distribution-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--brand), var(--brand-2));
+            transition: width 0.3s ease;
+        }
+
+        .muted { color: var(--muted); }
+        .empty-state {
+            text-align: center;
+            color: var(--muted);
+            padding: 30px 18px;
+            background: var(--panel-soft);
+            border: 1px dashed var(--line);
+            border-radius: 18px;
+        }
+
+        .updating { animation: statFlash 0.45s ease; }
+        @keyframes statFlash {
+            0% { transform: scale(1); background: inherit; }
+            40% { transform: scale(1.03); background: #ecf7ff; }
+            100% { transform: scale(1); background: inherit; }
+        }
+
+        @media (min-width: 1280px) {
+            .span-8.telemetry-main { grid-column: span 7; }
+            .span-4.activity-side { grid-column: span 5; }
+            .span-6.attack-types-panel,
+            .span-6.attackers-panel,
+            .span-6.offenders-panel,
+            .span-6.attack-sim-panel,
+            .span-6.entity-panel,
+            .span-6.incidents-panel { grid-column: span 4; }
+            .span-12.security-events-panel,
+            .span-12.security-log-panel { grid-column: span 6; }
+        }
+
+        @media (max-width: 1100px) {
+            .span-8, .span-6, .span-4 { grid-column: span 12; }
+            .attack-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+
+        @media (max-width: 760px) {
+            .container { padding: 16px; }
+            .hero { padding: 22px; border-radius: 20px; }
+            .attack-grid, .mini-grid { grid-template-columns: 1fr; }
+            .attacker-meta { grid-template-columns: 1fr; }
+            .stacked-metadata { grid-template-columns: 1fr; }
+            .distribution-row { grid-template-columns: 100px 1fr 40px; }
+            .status-bar { flex-direction: column; align-items: stretch; }
+            .status-pill, .ticker, .uptime-box { justify-content: center; }
+            .action-button { min-height: 62px; font-size: 1rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <section class="hero">
+            <div class="hero-top">
+                <div>
+                    <h1>API Security Gateway</h1>
+                    <p>Real-time monitoring for progressive scoring, throttling, blocking, AI behavior analysis, and honeytoken capture.</p>
+                </div>
+            </div>
+            <div class="status-bar">
+                <div class="status-pill" id="gatewayStatus">
+                    <span class="dot" id="statusDot"></span>
+                    <span id="gatewayStatusText">Checking gateway...</span>
+                </div>
+                <div class="ticker" id="refreshTicker">⟳ Waiting for first update</div>
+                <div class="uptime-box">Uptime: <strong id="uptimeValue">Unknown</strong></div>
+            </div>
+        </section>
+
+        <section class="grid">
+            <div class="panel span-8 telemetry-main">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <h2>Gateway Telemetry</h2>
+                        <p>Polled every second from <code>/api/gateway/stats</code>.</p>
+                    </div>
+                    <span class="live-tag">LIVE 1s</span>
+                </div>
+                <div class="panel-body">
+                    <div class="stats-grid">
+                        <div class="stat-card"><div class="stat-label">Blocked Clients</div><div class="stat-value" id="blockedClients">0</div><div class="stat-subtext">Persistent blocked client count</div></div>
+                        <div class="stat-card"><div class="stat-label">Throttled Clients</div><div class="stat-value" id="throttledClients">0</div><div class="stat-subtext">Persistent throttle count</div></div>
+                        <div class="stat-card"><div class="stat-label">Active Clients</div><div class="stat-value" id="activeClients">0</div><div class="stat-subtext">Clients currently tracked</div></div>
+                        <div class="stat-card"><div class="stat-label">Attackers Caught</div><div class="stat-value" id="attackersCount">0</div><div class="stat-subtext">Honeytoken captures</div></div>
+                        <div class="stat-card">
+                            <div class="stat-label">Abuse Score</div>
+                            <div class="stat-value score-low" id="currentScoreWrap"><span id="currentScore">0</span><span class="score-trend" id="scoreTrend">→</span></div>
+                            <div class="stat-subtext" id="scoreSource">Source client: browser</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Risk Level</div>
+                            <div class="risk-badge risk-low" id="riskLevel">LOW</div>
+                            <div class="stat-subtext" id="throttleIndicator">Throttle delay: none</div>
+                        </div>
+                        <div class="stat-card"><div class="stat-label">AI Samples</div><div class="stat-value" id="aiSamples">0</div><div class="stat-subtext">Training samples loaded</div></div>
+                        <div class="stat-card"><div class="stat-label">AI Model</div><div class="stat-value" id="aiTrained">No</div><div class="stat-subtext">Training state</div></div>
+                        <div class="stat-card"><div class="stat-label">Whitelisted Clients</div><div class="stat-value" id="whitelistedClients">0</div><div class="stat-subtext">Trusted browser sessions</div></div>
+                        <div class="stat-card"><div class="stat-label">Low &amp; Slow Clients</div><div class="stat-value" id="lowAndSlow">0</div><div class="stat-subtext">Behavioral drift detected</div></div>
+                        <div class="stat-card"><div class="stat-label">Clients With Baseline</div><div class="stat-value" id="baselineClients">0</div><div class="stat-subtext">Baseline behavior learned</div></div>
+                        <div class="stat-card"><div class="stat-label">Honeytoken Triggers</div><div class="stat-value" id="honeyTokens">0</div><div class="stat-subtext">Triggered deception credentials</div></div>
+                        <div class="stat-card"><div class="stat-label">Open Incidents</div><div class="stat-value" id="openIncidents">0</div><div class="stat-subtext">Cases requiring investigation</div></div>
+                        <div class="stat-card"><div class="stat-label">Monitoring Cases</div><div class="stat-value" id="monitoringCases">0</div><div class="stat-subtext">Watched identities and behaviors</div></div>
+                        <div class="stat-card"><div class="stat-label">Tracked IPs</div><div class="stat-value" id="trackedIps">0</div><div class="stat-subtext">Distinct IP identities correlated</div></div>
+                        <div class="stat-card"><div class="stat-label">Tracked Accounts</div><div class="stat-value" id="trackedAccounts">0</div><div class="stat-subtext">Usernames / accounts under analysis</div></div>
+                        <div class="stat-card"><div class="stat-label">Tracked Sessions</div><div class="stat-value" id="trackedSessions">0</div><div class="stat-subtext">Session identities linked</div></div>
+                        <div class="stat-card"><div class="stat-label">Tracked Tokens</div><div class="stat-value" id="trackedTokens">0</div><div class="stat-subtext">Token identities linked</div></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel span-4 activity-side">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <h3>Live Activity</h3>
+                        <p>Current request pressure and score motion.</p>
+                    </div>
+                    <span class="live-tag">AUTO</span>
+                </div>
+                <div class="panel-body">
+                    <div class="mini-grid">
+                        <div class="mini-card">
+                            <div class="stat-label">Attack Rate Meter</div>
+                            <div class="stat-value"><span id="attackRate">0.0</span><span class="muted" style="font-size:0.9rem;">req/s</span></div>
+                            <div class="meter"><div class="meter-fill" id="attackRateFill"></div></div>
+                        </div>
+                        <div class="mini-card">
+                            <div class="stat-label">Total Gateway Requests</div>
+                            <div class="stat-value" id="totalRequests">0</div>
+                            <div class="stat-subtext">Reported by gateway stats endpoint</div>
+                        </div>
+                        <div class="mini-card">
+                            <div class="stat-label">Last Attack Time</div>
+                            <div class="stat-value" id="lastAttackTime" style="font-size:1rem;">None</div>
+                            <div class="stat-subtext">Most recent detected attack event</div>
+                        </div>
+                        <div class="mini-card">
+                            <div class="stat-label">Reconnect State</div>
+                            <div class="stat-value" id="reconnectState" style="font-size:1rem;">Monitoring</div>
+                            <div class="stat-subtext">Automatic recovery enabled</div>
+                        </div>
+                    </div>
+                    <div class="history-shell" style="margin-top:16px;">
+                        <div class="stat-label">Score History (Last 60 Seconds)</div>
+                        <svg id="scoreHistoryChart" viewBox="0 0 600 180" preserveAspectRatio="none" aria-label="Score history chart"></svg>
+                        <div class="chart-legend"><span>0</span><span>30</span><span>60</span><span>100</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel span-6 attack-types-panel">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <h3>Attack Types Detected</h3>
+                        <p>Event-driven counters stay local and update instantly.</p>
+                    </div>
+                    <span class="live-tag">EVENT</span>
+                </div>
+                <div class="panel-body">
+                    <div class="attack-grid">
+                        <div class="attack-item" id="detect-enumeration"><div class="attack-name">🔢 Enumeration</div><div class="attack-count">0</div></div>
+                        <div class="attack-item" id="detect-credential_stuffing"><div class="attack-name">🔐 Cred Stuffing</div><div class="attack-count">0</div></div>
+                        <div class="attack-item" id="detect-scraping"><div class="attack-name">📊 Scraping</div><div class="attack-count">0</div></div>
+                        <div class="attack-item" id="detect-flooding"><div class="attack-name">💧 Flooding</div><div class="attack-count">0</div></div>
+                        <div class="attack-item" id="detect-automation"><div class="attack-name">🤖 Automation</div><div class="attack-count">0</div></div>
+                        <div class="attack-item" id="detect-token_abuse"><div class="attack-name">🔑 Real Token Reuse</div><div class="attack-count">0</div></div>
+                        <div class="attack-item" id="detect-session_hijack"><div class="attack-name">👤 Session Reuse Anomaly</div><div class="attack-count">0</div></div>
+                        <div class="attack-item" id="detect-low_and_slow"><div class="attack-name">🐢 Low &amp; Slow</div><div class="attack-count">0</div></div>
+                    </div>
+                    <div class="history-shell" style="margin-top:16px;">
+                        <div class="stat-label">Attack Type Distribution</div>
+                        <div class="distribution-bars" id="distributionBars"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel span-6 attackers-panel">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <h3>Captured Attackers</h3>
+                        <p>Newest captures first with live flash when a new attacker appears.</p>
+                    </div>
+                    <button class="action-button action-info" id="exportAttackersBtn" style="padding:10px 14px; min-height:auto;">Export JSON</button>
+                </div>
+                <div class="panel-body">
+                    <div class="attacker-list" id="attackersList">
+                        <div class="empty-state">No attackers captured yet.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel span-6 attack-sim-panel">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <h3>Attack Simulation</h3>
+                        <p>Touch-friendly controls for traffic generation.</p>
+                    </div>
+                    <span class="live-tag" id="attackModeBadge">IDLE</span>
+                </div>
+                <div class="panel-body">
+                    <div class="actions">
+                        <button class="action-button action-normal" id="btnNormal">🟢 Normal User</button>
+                        <button class="action-button action-attack" id="btnEnumeration">🔢 Enumeration</button>
+                        <button class="action-button action-attack" id="btnCredential">🔐 Credential Stuffing</button>
+                        <button class="action-button action-attack" id="btnScraper">📊 Web Scraper</button>
+                        <button class="action-button action-attack" id="btnFlood">💧 Flooding / DDoS</button>
+                        <button class="action-button action-attack" id="btnAutomation">🤖 Automation</button>
+                        <button class="action-button action-info" id="btnSlow">🐢 Low &amp; Slow</button>
+                        <button class="action-button action-stop" id="btnStop">⏹ Stop Attack</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel span-6 offenders-panel">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <h3>Top Offenders</h3>
+                        <p>IPs seen most often in captured attacker data.</p>
+                    </div>
+                    <span class="live-tag">LIVE</span>
+                </div>
+                <div class="panel-body">
+                    <div class="offender-list" id="offendersList">
+                        <div class="empty-state">No offender ranking yet.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel span-6 entity-panel">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <h3>Entity Risk View</h3>
+                        <p>Per-identity rankings across IP, account, session, token, device, and client.</p>
+                    </div>
+                    <span class="live-tag">IDENTITY</span>
+                </div>
+                <div class="panel-body">
+                    <div class="entity-tabs" id="entityTabs">
+                        <button class="entity-tab active" data-entity-type="ip">IP</button>
+                        <button class="entity-tab" data-entity-type="account">Account</button>
+                        <button class="entity-tab" data-entity-type="session">Session</button>
+                        <button class="entity-tab" data-entity-type="token">Token</button>
+                        <button class="entity-tab" data-entity-type="device">Device</button>
+                        <button class="entity-tab" data-entity-type="client">Client</button>
+                    </div>
+                    <div class="entity-list" id="entityList">
+                        <div class="empty-state">Waiting for per-entity risk data.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel span-6 incidents-panel">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <h3>Incident Cases</h3>
+                        <p>Live investigation cases with severity, timeline, and recommended action.</p>
+                    </div>
+                    <button class="action-button action-info" id="exportIncidentsBtn" style="padding:10px 14px; min-height:auto;">Export Cases</button>
+                </div>
+                <div class="panel-body">
+                    <div class="incident-list" id="incidentList">
+                        <div class="empty-state">No incident cases created yet.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel span-12 security-events-panel">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <h3>Security Events</h3>
+                        <p>Recent enforcement, incident, and correlation events from the gateway.</p>
+                    </div>
+                    <span class="live-tag">EVENTS</span>
+                </div>
+                <div class="panel-body">
+                    <div class="event-list" id="securityEventsList">
+                        <div class="empty-state">No security events yet.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel span-12 security-log-panel">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <h3>Live Security Log</h3>
+                        <p>Real-time dashboard events and gateway feedback.</p>
+                    </div>
+                    <span class="live-tag">STREAM</span>
+                </div>
+                <div class="panel-body">
+                    <div class="log" id="logContainer"></div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const GATEWAY_URL = "http://localhost:8001";
+        const POLL_INTERVAL_MS = 1000;
+        const BROWSER_ID = "browser_" + Math.random().toString(36).slice(2) + "_" + Date.now();
+        const PROBE_CLIENT_ID = `${BROWSER_ID}_score_probe`;
+        const ATTACK_ICONS = {
+            enumeration: "🔢",
+            credential_stuffing: "🔐",
+            scraping: "📊",
+            web_scraping: "📊",
+            flooding: "💧",
+            automation: "🤖",
+            token_abuse: "🔑",
+            session_hijack: "👤",
+            low_and_slow: "🐢",
+            unknown: "🎯"
+        };
+        const ATTACK_LABELS = {
+            enumeration: "Enumeration",
+            credential_stuffing: "Credential Stuffing",
+            scraping: "Scraping",
+            flooding: "Flooding",
+            automation: "Automation",
+            token_abuse: "Real Token Reuse",
+            session_hijack: "Session Reuse Anomaly",
+            low_and_slow: "Low and Slow",
+            unknown: "Unknown"
+        };
+        const LEGIT_USER_IP = "192.168.10.24";
+
+        let attackInterval = null;
+        let currentAttackerId = null;
+        let currentAttackerIp = null;
+        let currentAttackerSessionId = null;
+        let normalUserInterval = null;
+        let currentNormalUserId = null;
+        let currentNormalSessionId = null;
+        let pollInFlight = false;
+        let isOnline = false;
+        let offlineSince = null;
+        let lastGatewayStats = {};
+        let lastAttackersSnapshot = [];
+        let previousScore = 0;
+        let requestTimestamps = [];
+        let scoreHistory = [];
+        let lastAttackSnapshot = null;
+        let attackTypeCounts = {
+            enumeration: 0,
+            credential_stuffing: 0,
+            scraping: 0,
+            flooding: 0,
+            automation: 0,
+            token_abuse: 0,
+            session_hijack: 0,
+            low_and_slow: 0
+        };
+        let lastProbeStatus = null;
+        let currentAttackRunId = 0;
+        let attackRequestBusy = false;
+        let currentNormalRunId = 0;
+        let normalRequestBusy = false;
+        let attackIpSeed = Date.now() % 200;
+        let currentEntityType = "ip";
+        let lastIncidentCount = 0;
+        let lastSecurityEventCount = 0;
+        let cachedEntityPayload = null;
+
+        function $(id) {
+            return document.getElementById(id);
+        }
+
+        function addLogEntry(message, type = "info") {
+            const log = $("logContainer");
+            const row = document.createElement("div");
+            row.className = `log-entry log-${type}`;
+            row.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            log.appendChild(row);
+            log.scrollTop = log.scrollHeight;
+            while (log.children.length > 120) {
+                log.removeChild(log.firstChild);
+            }
+        }
+
+        function flashElement(id) {
+            const el = $(id);
+            if (!el) return;
+            el.classList.remove("updating");
+            void el.offsetWidth;
+            el.classList.add("updating");
+        }
+
+        function setText(id, value, flash = false) {
+            const el = $(id);
+            if (!el) return;
+            const next = String(value);
+            if (el.textContent !== next) {
+                el.textContent = next;
+                if (flash) flashElement(id);
+            }
+        }
+
+        function formatRelativeTime(isoString) {
+            if (!isoString) return "None";
+            const date = new Date(isoString);
+            if (Number.isNaN(date.getTime())) return "Unknown";
+            return date.toLocaleTimeString();
+        }
+
+        function formatTimestamp(isoString) {
+            if (!isoString) return "Unknown";
+            const date = new Date(isoString);
+            if (Number.isNaN(date.getTime())) return "Unknown";
+            return date.toLocaleString();
+        }
+
+        function formatUptime(seconds) {
+            if (typeof seconds !== "number" || Number.isNaN(seconds)) return "Unknown";
+            const s = Math.max(0, Math.floor(seconds));
+            const hrs = Math.floor(s / 3600);
+            const mins = Math.floor((s % 3600) / 60);
+            const secs = s % 60;
+            return `${hrs}h ${mins}m ${secs}s`;
+        }
+
+        function getScoreColorClass(score) {
+            if (score >= 60) return "score-high";
+            if (score >= 30) return "score-medium";
+            return "score-low";
+        }
+
+        function getRiskLabel(score) {
+            if (score >= 60) return { label: "HIGH", className: "risk-badge risk-high" };
+            if (score >= 30) return { label: "MEDIUM", className: "risk-badge risk-medium" };
+            return { label: "LOW", className: "risk-badge risk-low" };
+        }
+
+        function scoreTrend(score) {
+            if (score > previousScore) return "↑";
+            if (score < previousScore) return "↓";
+            return "→";
+        }
+
+        function updateStatus(online, message) {
+            isOnline = online;
+            $("gatewayStatusText").textContent = message;
+            $("statusDot").className = `dot ${online ? "online" : "offline"}`;
+            setText("reconnectState", online ? "Connected" : "Reconnecting", true);
+        }
+
+        function markRequest() {
+            requestTimestamps.push(Date.now());
+            requestTimestamps = requestTimestamps.filter(ts => Date.now() - ts <= 10000);
+            const rps = requestTimestamps.length / 10;
+            setText("attackRate", rps.toFixed(1), true);
+            $("attackRateFill").style.width = `${Math.min(rps / 10, 1) * 100}%`;
+        }
+
+        function updateScore(score, sourceLabel, throttleText = null) {
+            const scoreEl = $("currentScore");
+            const wrapEl = $("currentScoreWrap");
+            const trendEl = $("scoreTrend");
+            setText("currentScore", score, score !== previousScore);
+            wrapEl.className = `stat-value ${getScoreColorClass(score)}`;
+            trendEl.textContent = scoreTrend(score);
+            $("scoreSource").textContent = `Source client: ${sourceLabel}`;
+
+            const risk = getRiskLabel(score);
+            const riskEl = $("riskLevel");
+            riskEl.className = risk.className;
+            riskEl.textContent = risk.label;
+
+            if (throttleText) {
+                setText("throttleIndicator", throttleText, true);
+            } else if (score >= 60) {
+                setText("throttleIndicator", "Throttle delay: 1.0s", true);
+            } else if (score >= 50) {
+                setText("throttleIndicator", "Throttle delay: 0.5s", true);
+            } else {
+                setText("throttleIndicator", "Throttle delay: none", true);
+            }
+
+            scoreHistory.push({ time: Date.now(), value: score });
+            scoreHistory = scoreHistory.filter(point => Date.now() - point.time <= 60000);
+            renderScoreHistory();
+            previousScore = score;
+        }
+
+        function setAttackSnapshot(score, sourceLabel, status) {
+            lastAttackSnapshot = {
+                score,
+                sourceLabel,
+                status,
+                recordedAt: Date.now()
+            };
+            updateScore(score, sourceLabel);
+        }
+
+        function showStoredAttackSnapshotIfFresh() {
+            if (!lastAttackSnapshot) return false;
+            if (Date.now() - lastAttackSnapshot.recordedAt > 15000) return false;
+            updateScore(lastAttackSnapshot.score, lastAttackSnapshot.sourceLabel);
+            if (lastAttackSnapshot.status === 403) {
+                $("throttleIndicator").textContent = "Gateway action: blocked";
+            } else if (lastAttackSnapshot.status === 429) {
+                $("throttleIndicator").textContent = "Gateway action: throttled";
+            }
+            return true;
+        }
+
+        function renderScoreHistory() {
+            const svg = $("scoreHistoryChart");
+            const width = 600;
+            const height = 180;
+            const points = scoreHistory.slice(-60);
+            if (!points.length) {
+                svg.innerHTML = "";
+                return;
+            }
+
+            const line = points.map((point, index) => {
+                const x = points.length === 1 ? 0 : (index / (points.length - 1)) * width;
+                const y = height - (point.value / 100) * (height - 10) - 5;
+                return `${x},${y}`;
+            }).join(" ");
+
+            svg.innerHTML = `
+                <defs>
+                    <linearGradient id="scoreStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#1f9d55"></stop>
+                        <stop offset="60%" stop-color="#d69220"></stop>
+                        <stop offset="100%" stop-color="#d64545"></stop>
+                    </linearGradient>
+                </defs>
+                <line x1="0" y1="${height - 5}" x2="${width}" y2="${height - 5}" stroke="#d8e3ef"></line>
+                <line x1="0" y1="${height * 0.7}" x2="${width}" y2="${height * 0.7}" stroke="#e7eef6"></line>
+                <line x1="0" y1="${height * 0.4}" x2="${width}" y2="${height * 0.4}" stroke="#e7eef6"></line>
+                <polyline fill="none" stroke="url(#scoreStroke)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" points="${line}"></polyline>
+            `;
+        }
+
+        function updateStatsFromGateway(stats) {
+            const mappings = [
+                ["blockedClients", stats.blocked_clients || 0],
+                ["throttledClients", stats.throttled_clients || 0],
+                ["activeClients", stats.active_clients || 0],
+                ["totalRequests", stats.total_requests || 0],
+                ["aiSamples", stats.model_samples || 0],
+                ["whitelistedClients", stats.whitelisted_clients || 0],
+                ["lowAndSlow", stats.low_and_slow_clients || 0],
+                ["baselineClients", stats.clients_with_baseline || 0],
+                ["honeyTokens", stats.honey_tokens_accessed || 0],
+                ["trackedIps", stats.tracked_ips || 0],
+                ["trackedAccounts", stats.tracked_accounts || 0],
+                ["trackedSessions", stats.tracked_sessions || 0],
+                ["trackedTokens", stats.tracked_tokens || 0],
+                ["openIncidents", stats.open_incidents || 0],
+                ["monitoringCases", stats.monitoring_cases || 0]
+            ];
+
+            mappings.forEach(([id, value]) => {
+                if (lastGatewayStats[id] !== value) {
+                    setText(id, value, true);
+                    lastGatewayStats[id] = value;
+                }
+            });
+
+            const aiText = stats.ai_model_trained ? "Yes" : "No";
+            if (lastGatewayStats.aiTrained !== aiText) {
+                setText("aiTrained", aiText, true);
+                lastGatewayStats.aiTrained = aiText;
+            }
+
+            const scoreSource = stats.current_client_id || "browser_probe";
+            const currentScore = stats.current_abuse_score || 0;
+            const currentRisk = (stats.current_risk_level || "low").toString().toLowerCase();
+            const currentThrottleDelay = stats.current_throttle_delay || "none";
+            updateScore(currentScore, scoreSource, `Gateway action: ${currentThrottleDelay}`);
+
+            const riskMap = {
+                low: { label: "LOW", className: "risk-badge risk-low" },
+                medium: { label: "MEDIUM", className: "risk-badge risk-medium" },
+                high: { label: "HIGH", className: "risk-badge risk-high" },
+                blocked: { label: "BLOCKED", className: "risk-badge risk-high" }
+            };
+            const riskConfig = riskMap[currentRisk] || riskMap.low;
+            $("riskLevel").className = riskConfig.className;
+            $("riskLevel").textContent = riskConfig.label;
+
+            const tokenReuseCount = stats.token_reuse_anomalies || 0;
+            const sessionReuseCount = stats.session_reuse_anomalies || 0;
+            const tokenReuseCard = $("detect-token_abuse");
+            const sessionReuseCard = $("detect-session_hijack");
+            if (tokenReuseCard) {
+                const countEl = tokenReuseCard.querySelector(".attack-count");
+                if (countEl.textContent !== String(tokenReuseCount)) {
+                    countEl.textContent = tokenReuseCount;
+                    tokenReuseCard.classList.add("active");
+                    setTimeout(() => tokenReuseCard.classList.remove("active"), 450);
+                }
+            }
+            if (sessionReuseCard) {
+                const countEl = sessionReuseCard.querySelector(".attack-count");
+                if (countEl.textContent !== String(sessionReuseCount)) {
+                    countEl.textContent = sessionReuseCount;
+                    sessionReuseCard.classList.add("active");
+                    setTimeout(() => sessionReuseCard.classList.remove("active"), 450);
+                }
+            }
+
+            const uptimeSeconds = typeof stats.uptime_seconds === "number"
+                ? stats.uptime_seconds
+                : (typeof stats.uptime === "number" ? stats.uptime : null);
+            $("uptimeValue").textContent = formatUptime(uptimeSeconds);
+
+            if ((stats.blocked_clients || 0) > (lastGatewayStats._blockedLog || 0)) {
+                addLogEntry(`Blocked clients increased to ${stats.blocked_clients || 0}`, "error");
+            }
+            if ((stats.throttled_clients || 0) > (lastGatewayStats._throttledLog || 0)) {
+                addLogEntry(`Throttled clients increased to ${stats.throttled_clients || 0}`, "warning");
+            }
+            lastGatewayStats._blockedLog = stats.blocked_clients || 0;
+            lastGatewayStats._throttledLog = stats.throttled_clients || 0;
+        }
+
+        function normalizeAttackType(type) {
+            if (!type) return "unknown";
+            if (type === "web_scraping") return "scraping";
+            return type;
+        }
+
+        function renderDistribution() {
+            const container = $("distributionBars");
+            const tokenReuseCount = parseInt($("detect-token_abuse")?.querySelector(".attack-count")?.textContent || "0", 10);
+            const sessionReuseCount = parseInt($("detect-session_hijack")?.querySelector(".attack-count")?.textContent || "0", 10);
+            const entries = Object.entries({
+                ...attackTypeCounts,
+                token_abuse: tokenReuseCount,
+                session_hijack: sessionReuseCount
+            });
+            const max = Math.max(1, ...entries.map(([, count]) => count));
+            container.innerHTML = entries.map(([type, count]) => `
+                    <div class="distribution-row">
+                    <div class="distribution-label">${ATTACK_ICONS[type] || "🎯"} ${ATTACK_LABELS[type] || type.replaceAll("_", " ")}</div>
+                    <div class="distribution-track"><div class="distribution-fill" style="width:${(count / max) * 100}%"></div></div>
+                    <div class="muted">${count}</div>
+                </div>
+            `).join("");
+        }
+
+        function renderAttackCounters() {
+            Object.entries(attackTypeCounts).forEach(([type, count]) => {
+                if (type === "token_abuse" || type === "session_hijack") return;
+                const card = $(`detect-${type}`);
+                if (!card) return;
+                const countEl = card.querySelector(".attack-count");
+                if (countEl.textContent !== String(count)) {
+                    countEl.textContent = count;
+                    card.classList.add("active");
+                    setTimeout(() => card.classList.remove("active"), 450);
+                }
+            });
+            renderDistribution();
+        }
+
+        function incrementAttackType(type) {
+            const normalized = normalizeAttackType(type);
+            if (normalized === "token_abuse" || normalized === "session_hijack") {
+                return;
+            }
+            if (attackTypeCounts[normalized] === undefined) {
+                attackTypeCounts[normalized] = 0;
+            }
+            attackTypeCounts[normalized] += 1;
+            renderAttackCounters();
+            setText("lastAttackTime", new Date().toLocaleTimeString(), true);
+        }
+
+        function renderAttackers(attackers) {
+            const container = $("attackersList");
+            if (!attackers.length) {
+                container.innerHTML = `<div class="empty-state">No attackers captured yet.</div>`;
+                return;
+            }
+
+            const previousKeys = new Set(lastAttackersSnapshot.map(item => `${item.caught_at}|${item.attacker_real_ip || item.attacker_ip}|${item.honeytoken_used}`));
+            const sorted = attackers.slice().sort((a, b) => new Date(b.caught_at || 0) - new Date(a.caught_at || 0));
+
+            container.innerHTML = sorted.map(attacker => {
+                const type = normalizeAttackType(attacker.attack_type || "unknown");
+                const key = `${attacker.caught_at}|${attacker.attacker_real_ip || attacker.attacker_ip}|${attacker.honeytoken_used}`;
+                const isNew = !previousKeys.has(key);
+                const icon = ATTACK_ICONS[type] || "🎯";
+                const label = ATTACK_LABELS[type] || type.replaceAll("_", " ");
+                const location = [attacker.attacker_city, attacker.attacker_country].filter(Boolean).join(", ") || "Unknown";
+                const device = [attacker.attacker_os, attacker.attacker_browser, attacker.attacker_device_type].filter(Boolean).join(" / ") || "Unknown";
+                return `
+                    <article class="attacker-entry ${isNew ? "new" : ""}">
+                        <div class="attacker-top">
+                            <div class="attack-pill">${icon} ${label.toUpperCase()}</div>
+                            <div class="muted">${formatTimestamp(attacker.caught_at)}</div>
+                        </div>
+                        <div class="attacker-meta">
+                            <div><strong>IP:</strong> ${attacker.attacker_real_ip || attacker.attacker_ip || "Unknown"}</div>
+                            <div><strong>Location:</strong> ${location}</div>
+                            <div><strong>Device:</strong> ${device}</div>
+                            <div><strong>Honeytoken User:</strong> ${attacker.token_username || "Unknown"}</div>
+                        </div>
+                    </article>
+                `;
+            }).join("");
+
+            lastAttackersSnapshot = sorted;
+        }
+
+        function renderTopOffenders(attackers) {
+            const container = $("offendersList");
+            if (!attackers.length) {
+                container.innerHTML = `<div class="empty-state">No offender ranking yet.</div>`;
+                return;
+            }
+
+            const grouped = {};
+            attackers.forEach(attacker => {
+                const ip = attacker.attacker_real_ip || attacker.attacker_ip || "Unknown";
+                if (!grouped[ip]) {
+                    grouped[ip] = { count: 0, score: 100, type: attacker.attack_type || "unknown" };
+                }
+                grouped[ip].count += 1;
+            });
+
+            const sorted = Object.entries(grouped).sort((a, b) => b[1].count - a[1].count).slice(0, 5);
+            container.innerHTML = sorted.map(([ip, info]) => `
+                <div class="offender-item">
+                    <div class="attacker-top">
+                        <strong>${ip}</strong>
+                        <span class="attack-pill">${ATTACK_ICONS[normalizeAttackType(info.type)] || "🎯"} ${ATTACK_LABELS[normalizeAttackType(info.type)] || normalizeAttackType(info.type).replaceAll("_", " ")}</span>
+                    </div>
+                    <div class="attacker-meta">
+                        <div><strong>Captures:</strong> ${info.count}</div>
+                        <div><strong>Abuse Score:</strong> ${info.score}</div>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        function entityTypeLabel(type) {
+            const labels = {
+                ip: "IP",
+                account: "Account",
+                session: "Session",
+                token: "Token",
+                device: "Device",
+                client: "Client"
+            };
+            return labels[type] || type;
+        }
+
+        function randomAttackIp() {
+            const pools = [
+                [198, 51, 100],
+                [203, 0, 113]
+            ];
+            attackIpSeed = (attackIpSeed + 17) % 200;
+            const [a, b, c] = pools[attackIpSeed % pools.length];
+            const host = attackIpSeed + 20;
+            return `${a}.${b}.${c}.${host}`;
+        }
+
+        function buildAttackHeaders(extra = {}) {
+            return {
+                "X-Client-ID": currentAttackerId,
+                "X-Forwarded-For": currentAttackerIp || randomAttackIp(),
+                "X-Session-ID": currentAttackerSessionId || `sess_attack_${Date.now()}`,
+                ...extra
+            };
+        }
+
+        function buildNormalHeaders(extra = {}) {
+            return {
+                "X-Client-ID": currentNormalUserId,
+                "X-Forwarded-For": LEGIT_USER_IP,
+                "X-Session-ID": currentNormalSessionId || `sess_legit_${Date.now()}`,
+                ...extra
+            };
+        }
+
+        function renderEntityList(payload) {
+            cachedEntityPayload = payload;
+            const container = $("entityList");
+            const entries = payload?.by_type?.[currentEntityType] || [];
+            if (!entries.length) {
+                container.innerHTML = `<div class="empty-state">No ${entityTypeLabel(currentEntityType).toLowerCase()} identities tracked yet.</div>`;
+                return;
+            }
+
+            container.innerHTML = entries.map(entry => `
+                <article class="entity-item">
+                    <div class="attacker-top">
+                        <strong>${entry.display || entry.entity_key}</strong>
+                        <span class="severity-pill ${entry.score >= 75 ? "severity-critical" : entry.score >= 50 ? "severity-high" : entry.score >= 25 ? "severity-medium" : "severity-low"}">${entry.current_action}</span>
+                    </div>
+                    <div class="stacked-metadata">
+                        <div><strong>Score:</strong> ${entry.score}</div>
+                        <div><strong>Risk:</strong> ${(entry.risk_level || "low").toUpperCase()}</div>
+                        <div><strong>Requests:</strong> ${entry.request_count || 0}</div>
+                        <div><strong>Offenses:</strong> ${entry.offense_count || 0}</div>
+                        <div><strong>Linked Entities:</strong> ${entry.related_entities || 0}</div>
+                        <div><strong>Until:</strong> ${entry.until ? formatTimestamp(entry.until) : "None"}</div>
+                    </div>
+                </article>
+            `).join("");
+        }
+
+        function renderIncidents(payload) {
+            const container = $("incidentList");
+            const cases = payload?.cases || [];
+            setText("openIncidents", payload?.status_breakdown?.open || 0, true);
+            setText("monitoringCases", payload?.status_breakdown?.monitoring || 0, true);
+            if (!cases.length) {
+                container.innerHTML = `<div class="empty-state">No incident cases created yet.</div>`;
+                return;
+            }
+
+            container.innerHTML = cases.map(item => {
+                const primary = item.primary_entity || {};
+                const related = (item.related_entities || []).slice(0, 3).map(entry => `${entry.entity_type}: ${entry.display} (${entry.score})`).join(" | ");
+                const lastTimeline = item.timeline?.[item.timeline.length - 1];
+                return `
+                    <article class="incident-item">
+                        <div class="attacker-top">
+                            <div>
+                                <strong>${item.case_id}</strong>
+                                <div class="muted" style="margin-top:4px;">${ATTACK_LABELS[normalizeAttackType(item.attack_type)] || item.attack_type || "Unknown"} on ${primary.display || primary.entity_key || "unknown entity"}</div>
+                            </div>
+                            <span class="severity-pill severity-${item.severity || "low"}">${item.severity || "low"}</span>
+                        </div>
+                        <div class="stacked-metadata">
+                            <div><strong>Status:</strong> ${item.status || "open"}</div>
+                            <div><strong>Action:</strong> ${item.current_action || "allow"}</div>
+                            <div><strong>Score:</strong> ${item.current_score || 0}</div>
+                            <div><strong>Occurrences:</strong> ${item.occurrences || 0}</div>
+                        </div>
+                        <div class="incident-related"><strong>Recommended:</strong> ${item.recommended_action || "Continue monitoring."}</div>
+                        <div class="incident-related"><strong>Related:</strong> ${related || "No linked entities yet."}</div>
+                        <div class="incident-timeline"><strong>Latest event:</strong> ${lastTimeline ? `${lastTimeline.event} at ${formatTimestamp(lastTimeline.timestamp)}` : "No timeline yet."}</div>
+                    </article>
+                `;
+            }).join("");
+
+            if ((payload?.total || 0) > lastIncidentCount) {
+                addLogEntry(`Incident cases increased to ${payload.total}.`, "warning");
+            }
+            lastIncidentCount = payload?.total || 0;
+        }
+
+        function renderSecurityEvents(payload) {
+            const container = $("securityEventsList");
+            const events = payload?.events || [];
+            if (!events.length) {
+                container.innerHTML = `<div class="empty-state">No security events yet.</div>`;
+                return;
+            }
+
+            container.innerHTML = events.slice(0, 12).map(event => `
+                <article class="event-item">
+                    <div class="attacker-top">
+                        <strong>${(event.event_type || "event").toUpperCase()}</strong>
+                        <span class="severity-pill severity-${event.severity || "low"}">${event.severity || "low"}</span>
+                    </div>
+                    <div class="muted">${event.message || "No message"}</div>
+                    <div class="stacked-metadata">
+                        <div><strong>Time:</strong> ${formatTimestamp(event.timestamp)}</div>
+                        <div><strong>Payload:</strong> ${event.payload?.attack_type || event.payload?.case_id || "n/a"}</div>
+                    </div>
+                </article>
+            `).join("");
+
+            if ((payload?.count || 0) > lastSecurityEventCount) {
+                addLogEntry(`Gateway emitted ${payload.count} security events in the current feed.`, "info");
+            }
+            lastSecurityEventCount = payload?.count || 0;
+        }
+
+        async function fetchJson(path, options = {}) {
+            markRequest();
+            const response = await fetch(path, options);
+            return response;
+        }
+
+        async function probeScore() {
+            const response = await fetchJson(`${GATEWAY_URL}/api/users/1?_=${Date.now()}`, {
+                headers: { "X-Client-ID": PROBE_CLIENT_ID },
+                mode: "cors"
+            });
+            return response;
+        }
+
+        async function pollServer() {
+            if (pollInFlight) return;
+            pollInFlight = true;
+            $("refreshTicker").textContent = `⟳ ${new Date().toLocaleTimeString()}`;
+
+            try {
+                const headers = { "X-Client-ID": BROWSER_ID };
+                const [statsRes, attackersRes, entitiesRes, incidentsRes, eventsRes, scoreRes] = await Promise.all([
+                    fetchJson(`${GATEWAY_URL}/api/gateway/stats?_=${Date.now()}`, { headers, mode: "cors" }),
+                    fetchJson(`${GATEWAY_URL}/api/gateway/attackers?_=${Date.now()}`, { headers, mode: "cors" }),
+                    fetchJson(`${GATEWAY_URL}/api/gateway/entities?limit=8&_=${Date.now()}`, { headers, mode: "cors" }),
+                    fetchJson(`${GATEWAY_URL}/api/gateway/incidents?limit=10&_=${Date.now()}`, { headers, mode: "cors" }),
+                    fetchJson(`${GATEWAY_URL}/api/gateway/security-events?limit=12&_=${Date.now()}`, { headers, mode: "cors" }),
+                    probeScore()
+                ]);
+
+                if (statsRes.ok) {
+                    const stats = await statsRes.json();
+                    updateStatus(true, "Online — Real-time Active");
+                    offlineSince = null;
+                    updateStatsFromGateway(stats);
+                } else {
+                    throw new Error(`Stats endpoint returned ${statsRes.status}`);
+                }
+
+                if (attackersRes.ok) {
+                    const payload = await attackersRes.json();
+                    const attackers = payload.attackers || [];
+                    const previousCount = lastAttackersSnapshot.length;
+                    setText("attackersCount", payload.count || attackers.length, true);
+                    renderAttackers(attackers);
+                    renderTopOffenders(attackers);
+
+                    if (attackers.length > previousCount) {
+                        addLogEntry(`New attacker captured. Total caught: ${attackers.length}`, "caught");
+                        setText("lastAttackTime", formatRelativeTime(attackers[0]?.caught_at), true);
+                    }
+                }
+
+                if (entitiesRes.ok) {
+                    const entityPayload = await entitiesRes.json();
+                    renderEntityList(entityPayload);
+                }
+
+                if (incidentsRes.ok) {
+                    const incidentPayload = await incidentsRes.json();
+                    renderIncidents(incidentPayload);
+                }
+
+                if (eventsRes.ok) {
+                    const eventsPayload = await eventsRes.json();
+                    renderSecurityEvents(eventsPayload);
+                }
+
+                if (scoreRes.status === 403) {
+                    if (lastProbeStatus !== 403) {
+                        addLogEntry("Gateway is actively blocking the current probe client.", "error");
+                    }
+                } else if (scoreRes.status === 429) {
+                    if (lastProbeStatus !== 429) {
+                        addLogEntry("Gateway is throttling the current probe client.", "warning");
+                    }
+                }
+                lastProbeStatus = scoreRes.status;
+            } catch (error) {
+                if (!offlineSince) offlineSince = Date.now();
+                updateStatus(false, "Offline");
+                addLogEntry(`Gateway poll failed: ${error.message}. Retrying automatically.`, "error");
+            } finally {
+                pollInFlight = false;
+            }
+        }
+
+        function onResponse(response, attackType) {
+            if (attackType !== "unknown") {
+                incrementAttackType(attackType);
+            }
+
+            if (response.status === 403) {
+                addLogEntry(`${ATTACK_ICONS[attackType] || "🎯"} ${attackType.replaceAll("_", " ")} blocked by gateway.`, "error");
+            } else if (response.status === 429) {
+                addLogEntry(`${ATTACK_ICONS[attackType] || "🎯"} ${attackType.replaceAll("_", " ")} throttled by gateway.`, "warning");
+            }
+        }
+
+        function beginAttack(name, intervalMs, handler, badgeText) {
+            stopAttack(false);
+            currentAttackRunId += 1;
+            const runId = currentAttackRunId;
+            currentAttackerId = `${name}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+            currentAttackerIp = randomAttackIp();
+            currentAttackerSessionId = `sess_${name}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            attackRequestBusy = false;
+            $("attackModeBadge").textContent = badgeText;
+            addLogEntry(`${badgeText} started with client ${currentAttackerId} from ${currentAttackerIp}`, "warning");
+            attackInterval = setInterval(() => handler(runId), intervalMs);
+            return runId;
+        }
+
+        async function fireRequest(url, options = {}, attackType = "unknown", runId = null, runnerType = "attack") {
+            try {
+                const activeRunId = runnerType === "normal" ? currentNormalRunId : currentAttackRunId;
+                if (runId !== null && runId !== activeRunId) return null;
+                markRequest();
+                const response = await fetch(url, options);
+                const currentRunId = runnerType === "normal" ? currentNormalRunId : currentAttackRunId;
+                if (runId !== null && runId !== currentRunId) return response;
+                onResponse(response, attackType);
+                return response;
+            } catch (error) {
+                addLogEntry(`Request failed during ${attackType}: ${error.message}`, "error");
+                return null;
+            }
+        }
+
+        function stopAttack(log = true) {
+            if (attackInterval) {
+                clearInterval(attackInterval);
+                attackInterval = null;
+            }
+            currentAttackRunId += 1;
+            attackRequestBusy = false;
+            currentAttackerId = null;
+            currentAttackerIp = null;
+            currentAttackerSessionId = null;
+            $("attackModeBadge").textContent = "IDLE";
+            if (log) addLogEntry("Attack simulation stopped.", "info");
+        }
+
+        function stopNormalUser(log = true) {
+            if (normalUserInterval) {
+                clearInterval(normalUserInterval);
+                normalUserInterval = null;
+            }
+            currentNormalRunId += 1;
+            normalRequestBusy = false;
+            currentNormalUserId = null;
+            currentNormalSessionId = null;
+            const button = $("btnNormal");
+            if (button) button.textContent = "🟢 Normal User";
+            if (log) addLogEntry("Normal user simulation stopped.", "info");
+        }
+
+        function startNormalUser() {
+            stopNormalUser(false);
+            currentNormalRunId += 1;
+            const runId = currentNormalRunId;
+            currentNormalUserId = `browser_legit_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+            currentNormalSessionId = `sess_legit_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            normalRequestBusy = false;
+            const button = $("btnNormal");
+            if (button) button.textContent = "🟢 Stop Normal User";
+            addLogEntry(`NORMAL USER started independently with client ${currentNormalUserId} from ${LEGIT_USER_IP}`, "info");
+
+            const endpoints = [
+                "/api/health",
+                "/api/products",
+                "/api/products/1",
+                "/api/users/1",
+                "/api/search?q=laptop",
+                "/api/cart"
+            ];
+            let endpointIndex = 0;
+
+            normalUserInterval = setInterval(async () => {
+                if (normalRequestBusy || runId !== currentNormalRunId) return;
+                normalRequestBusy = true;
+                const endpoint = endpoints[endpointIndex % endpoints.length];
+                endpointIndex += 1;
+                await fireRequest(`${GATEWAY_URL}${endpoint}?_=${Date.now()}`, {
+                    headers: buildNormalHeaders(),
+                    mode: "cors"
+                }, "unknown", runId, "normal");
+                normalRequestBusy = false;
+            }, 2500);
+        }
+
+        function bindActions() {
+            document.querySelectorAll(".entity-tab").forEach(tab => {
+                tab.addEventListener("click", () => {
+                    currentEntityType = tab.dataset.entityType || "ip";
+                    document.querySelectorAll(".entity-tab").forEach(item => item.classList.remove("active"));
+                    tab.classList.add("active");
+                    if (cachedEntityPayload) renderEntityList(cachedEntityPayload);
+                });
+            });
+
+            $("btnNormal").addEventListener("click", () => {
+                if (normalUserInterval) {
+                    stopNormalUser();
+                } else {
+                    startNormalUser();
+                }
+            });
+
+            $("btnEnumeration").addEventListener("click", () => {
+                let userId = 1;
+                beginAttack("enum", 150, async runId => {
+                    if (attackRequestBusy) return;
+                    attackRequestBusy = true;
+                    const response = await fireRequest(`${GATEWAY_URL}/api/users/${userId}?_=${Date.now()}`, {
+                        headers: buildAttackHeaders(),
+                        mode: "cors"
+                    }, "enumeration", runId);
+                    userId = (userId % 40) + 1;
+                    attackRequestBusy = false;
+                    if (response && response.status === 403) stopAttack();
+                }, "ENUMERATION");
+            });
+
+            $("btnCredential").addEventListener("click", () => {
+                const creds = [
+                    { username: "admin", password: "admin123" },
+                    { username: "admin", password: "password" },
+                    { username: "jsmith", password: "test123" },
+                    { username: "mjohnson", password: "test123" }
+                ];
+                let index = 0;
+                beginAttack("creds", 200, async runId => {
+                    if (attackRequestBusy) return;
+                    attackRequestBusy = true;
+                    const response = await fireRequest(`${GATEWAY_URL}/api/login?_=${Date.now()}`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            ...buildAttackHeaders()
+                        },
+                        body: JSON.stringify(creds[index % creds.length]),
+                        mode: "cors"
+                    }, "credential_stuffing", runId);
+                    attackRequestBusy = false;
+                    if (response && response.headers.get("X-Honey-Pot") === "triggered") {
+                        addLogEntry("Honeytoken login detected and attacker captured.", "caught");
+                        stopAttack();
+                    } else if (response && response.status === 403) {
+                        stopAttack();
+                    }
+                    index += 1;
+                }, "CREDENTIAL STUFFING");
+            });
+
+            $("btnScraper").addEventListener("click", () => {
+                beginAttack("scraper", 100, async runId => {
+                    if (attackRequestBusy) return;
+                    attackRequestBusy = true;
+                    const response = await fireRequest(`${GATEWAY_URL}/api/users?_=${Date.now()}`, {
+                        headers: buildAttackHeaders(),
+                        mode: "cors"
+                    }, "scraping", runId);
+                    attackRequestBusy = false;
+                    if (response && response.status === 403) stopAttack();
+                }, "SCRAPER");
+            });
+
+            $("btnFlood").addEventListener("click", () => {
+                beginAttack("flood", 20, async runId => {
+                    if (attackRequestBusy) return;
+                    attackRequestBusy = true;
+                    const response = await fireRequest(`${GATEWAY_URL}/api/health?_=${Date.now()}`, {
+                        headers: buildAttackHeaders(),
+                        mode: "cors"
+                    }, "flooding", runId);
+                    attackRequestBusy = false;
+                    if (response && (response.status === 403 || response.status === 429)) stopAttack();
+                }, "FLOODING");
+            });
+
+            $("btnAutomation").addEventListener("click", () => {
+                beginAttack("bot", 500, async runId => {
+                    if (attackRequestBusy) return;
+                    attackRequestBusy = true;
+                    const response = await fireRequest(`${GATEWAY_URL}/api/users/1?_=${Date.now()}`, {
+                        headers: buildAttackHeaders(),
+                        mode: "cors"
+                    }, "automation", runId);
+                    attackRequestBusy = false;
+                    if (response && response.status === 403) stopAttack();
+                }, "AUTOMATION");
+            });
+
+            $("btnSlow").addEventListener("click", () => {
+                beginAttack("slow", 2000, async runId => {
+                    if (attackRequestBusy) return;
+                    attackRequestBusy = true;
+                    const response = await fireRequest(`${GATEWAY_URL}/api/users/1?_=${Date.now()}`, {
+                        headers: buildAttackHeaders(),
+                        mode: "cors"
+                    }, "low_and_slow", runId);
+                    attackRequestBusy = false;
+                    if (response && response.status === 403) stopAttack();
+                }, "LOW AND SLOW");
+            });
+
+            $("btnStop").addEventListener("click", () => stopAttack());
+
+            $("exportAttackersBtn").addEventListener("click", () => {
+                const data = JSON.stringify(lastAttackersSnapshot, null, 2);
+                const blob = new Blob([data], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = `captured-attackers-${Date.now()}.json`;
+                link.click();
+                URL.revokeObjectURL(url);
+                addLogEntry("Exported captured attackers as JSON.", "info");
+            });
+
+            $("exportIncidentsBtn").addEventListener("click", async () => {
+                try {
+                    const response = await fetch(`${GATEWAY_URL}/api/gateway/incidents/export?_=${Date.now()}`, {
+                        headers: { "X-Client-ID": BROWSER_ID },
+                        mode: "cors"
+                    });
+                    const data = await response.json();
+                    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement("a");
+                    link.href = url;
+                    link.download = `gateway-incidents-${Date.now()}.json`;
+                    link.click();
+                    URL.revokeObjectURL(url);
+                    addLogEntry("Exported incident case report as JSON.", "info");
+                } catch (error) {
+                    addLogEntry(`Incident export failed: ${error.message}`, "error");
+                }
+            });
+        }
+
+        bindActions();
+        renderAttackCounters();
+        addLogEntry("Dashboard ready. Polling gateway every second.", "info");
+        addLogEntry("Attack counters remain event-driven while gateway stats refresh live.", "info");
+        pollServer();
+        setInterval(pollServer, POLL_INTERVAL_MS);
+    </script>
+</body>
+</html>
